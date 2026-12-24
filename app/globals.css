@@ -1,0 +1,119 @@
+/* Blue enamel street signs: white type and a white inset line on blue. */
+:root {
+  --blue: #0a3d9e;
+  --ink: #0b1b3b;
+  --quiet: #3c4c6c;
+  --ground: #e6edf8;
+  --line: #becbe2;
+  --yellow: #ffc21a;
+  --tea: #b3341f;
+  --white: #ffffff;
+  --text: var(--font-text), Tahoma, sans-serif;
+  --sign: var(--font-sign), var(--font-text), Tahoma, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--ground); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--text); font-size: 1rem; line-height: 1.55; }
+h1, h2, h3, p, ul, fieldset, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+a { color: var(--blue); text-decoration: none; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #e07000; outline-offset: 2px; }
+svg { flex: none; display: block; }
+
+.page { max-width: 34rem; margin: 0 auto; min-height: 100dvh; padding: max(1rem, env(safe-area-inset-top)) 1.25rem 2rem; display: flex; flex-direction: column; gap: 1rem; }
+.page.with-tabs { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+.stack { display: flex; flex-direction: column; gap: 0.75rem; }
+.stack.tight { gap: 0.25rem; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.quiet { color: var(--quiet); font-size: 0.9rem; }
+.section { font-size: 1.1rem; font-weight: 700; }
+.break { overflow-wrap: anywhere; }
+
+.brand { font-family: var(--sign); font-size: 1.5rem; color: var(--blue); }
+.title { font-family: var(--sign); font-weight: 400; font-size: 2.5rem; line-height: 1.2; }
+.title.big { font-size: 3.25rem; }
+.back { min-height: 2.75rem; display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600; margin-inline-start: -0.4rem; align-self: flex-start; }
+
+/* the enamel sign */
+.sign { background: var(--blue); color: var(--white); border-radius: 0.75rem; box-shadow: inset 0 0 0 4px var(--blue), inset 0 0 0 6px var(--white); }
+.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+.job-sign { min-height: 5rem; padding: 0.6rem 1.1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; border: 0; text-align: start; width: 100%; }
+.job-sign strong { display: block; font-family: var(--sign); font-weight: 400; font-size: 1.45rem; line-height: 1.2; }
+.job-sign small { font-size: 0.85rem; }
+.job-sign svg { color: var(--yellow); }
+.name-sign { border-radius: 1rem; padding: 1.6rem 1.75rem 1.5rem; }
+.name-sign h1 { font-family: var(--sign); font-weight: 400; font-size: clamp(2rem, 11vw, 2.9rem); line-height: 1.15; overflow-wrap: anywhere; }
+.name-sign p { font-size: 1.1rem; font-weight: 500; }
+
+.search { display: flex; align-items: center; gap: 0.6rem; min-height: 3.5rem; padding: 0 1rem; border-radius: 0.75rem; background: var(--white); color: var(--blue); }
+.search:focus-within { outline: 3px solid var(--blue); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 1.06rem; color: var(--ink); height: 3.5rem; }
+::placeholder { color: #5b6a88; opacity: 1; }
+
+.person-row { min-height: 3.75rem; padding: 0.5rem 0; color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.list > li + li { border-top: 1px solid var(--line); }
+.person-row strong { font-size: 1.06rem; font-weight: 600; display: block; overflow-wrap: anywhere; }
+.person-row .tried { font-size: 0.9rem; font-weight: 600; color: var(--blue); white-space: nowrap; }
+
+.button { border: 0; min-height: 3.4rem; padding: 0 1.25rem; border-radius: 0.75rem; font-size: 1.1rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--yellow); color: var(--ink); text-align: center; }
+.button.dark { background: var(--ink); color: var(--white); }
+.button.blue { background: var(--blue); color: var(--white); }
+.button.white { background: var(--white); color: var(--ink); }
+.button.small { min-height: 2.75rem; font-size: 1rem; padding: 0 1rem; }
+.button[disabled] { opacity: 0.6; cursor: default; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.wide { width: 100%; }
+.link { border: 0; background: none; padding: 0; min-height: 2.75rem; color: var(--blue); font-weight: 700; display: inline-flex; align-items: center; }
+.link.plain { color: var(--quiet); font-weight: 500; }
+.danger { color: #a3230f; }
+
+.panel { background: var(--white); border-radius: 0.75rem; padding: 1rem 1.1rem; }
+.notice { background: #fff0c2; border-radius: 0.75rem; padding: 0.8rem 1rem; font-weight: 500; }
+.error { background: #fde3dd; color: #7d1a0b; border-radius: 0.75rem; padding: 0.8rem 1rem; font-weight: 600; }
+.fact { display: flex; gap: 0.6rem; }
+.fact svg { color: var(--blue); margin-top: 0.1rem; }
+.fact span { overflow-wrap: anywhere; }
+
+.field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.92rem; font-weight: 600; color: var(--quiet); min-width: 0; }
+.field input, .field textarea, .field select { width: 100%; border: 0; border-radius: 0.75rem; padding: 0.7rem 0.9rem; min-height: 3rem; background: var(--white); color: var(--ink); font-size: 1rem; font-weight: 500; line-height: 1.5; }
+.panel .field input, .panel .field textarea { background: var(--ground); }
+.field textarea { resize: vertical; }
+.ltr { direction: ltr; text-align: right; }
+.field small { font-weight: 500; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.chip { position: relative; }
+.chip input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.chip span { display: flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 0.75rem; background: var(--white); font-weight: 600; font-size: 0.98rem; }
+.chip input:checked + span { background: var(--blue); color: var(--white); }
+.chip input:focus-visible + span { outline: 3px solid #e07000; outline-offset: 2px; }
+.pair .chip span { justify-content: center; min-height: 3.1rem; font-size: 1.05rem; }
+legend { font-weight: 700; font-size: 1rem; padding: 0; margin-bottom: 0.5rem; }
+.check { display: flex; gap: 0.7rem; align-items: flex-start; font-weight: 500; min-height: 2.75rem; padding-block: 0.5rem; }
+.check input { width: 1.4rem; height: 1.4rem; accent-color: var(--blue); flex: none; margin: 0.1rem 0 0; }
+
+/* questions: each full tea glass is one neighbour who tried the person */
+.question { background: var(--white); border-radius: 1.4rem 1.4rem 1.4rem 0.3rem; padding: 1rem 1.15rem; color: var(--ink); display: flex; flex-direction: column; gap: 0.6rem; }
+.question h2 { font-size: 1.2rem; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
+.glasses { display: flex; align-items: center; gap: 0.3rem; font-weight: 600; font-size: 0.95rem; flex-wrap: wrap; }
+.glasses svg + span { padding-inline-start: 0.3rem; }
+.ask { padding: 1.1rem 1.25rem 1.25rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.ask h1 { font-family: var(--sign); font-weight: 400; font-size: 2.1rem; line-height: 1.2; }
+.ask input { flex: 1; min-width: 0; border: 0; border-radius: 0.6rem; min-height: 3.2rem; padding: 0 0.9rem; background: var(--white); color: var(--ink); font-size: 1.02rem; }
+
+.tabs { position: fixed; inset-inline: 0; bottom: 0; background: var(--white); padding: 0.4rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom)); }
+.tabs ul { max-width: 34rem; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tabs a { min-height: 3.4rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; color: var(--quiet); font-size: 0.86rem; font-weight: 500; position: relative; }
+.tabs a[aria-current] { color: var(--blue); font-weight: 700; }
+.dot { position: absolute; top: 0.3rem; inset-inline-start: calc(50% + 0.5rem); min-width: 1.15rem; height: 1.15rem; padding: 0 0.25rem; border-radius: 1rem; background: var(--tea); color: var(--white); font-size: 0.72rem; font-weight: 700; line-height: 1.15rem; text-align: center; }
+
+.or { display: flex; align-items: center; gap: 0.75rem; color: var(--quiet); font-size: 0.95rem; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+summary { cursor: pointer; }
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
