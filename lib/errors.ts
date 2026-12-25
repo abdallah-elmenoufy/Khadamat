@@ -1,6 +1,6 @@
 /** Codes raised by the database functions, in words a neighbour can act on. */
 const MESSAGES: Record<string, string> = {
-  not_signed_in: "سجّل دخولك الأول.",
+  identity_missing: "النت مهنّج شوية. جرّب تاني.",
   not_member: "الصفحة دي للجيران بس.",
   not_admin: "ده للأدمن بس.",
   already_set_up: "المجموعة اتعملت قبل كده. اطلب لينك الدعوة من الأدمن.",

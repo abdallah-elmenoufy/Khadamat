@@ -63,6 +63,19 @@ describe("who can see what", () => {
     }
     await expect(suggest(anon)).rejects.toThrow();
   });
+  it("a request that lost the caller's identity is refused, never answered with an empty list", async () => {
+    await suggest(c.mona, { p_phone: "01033333333" });
+    const token = await new SignJWT({ role: "authenticated" }).setProtectedHeader({ alg: "HS256" }).setExpirationTime("10m").sign(key);
+    const nobody = new PostgrestClient(url, { headers: { Authorization: `Bearer ${token}` } });
+    for (const t of ["groups", "members", "people", "experiences", "directory", "invites"]) {
+      expect((await nobody.from(t).select("*")).error?.message, t).toBe("identity_missing");
+    }
+    for (const [fn, args] of [["needs_setup", {}], ["join_group", { p_code: code, p_name: "xx", p_building: "" }], ["ask", { p_group: group, p_body: "نجار كويس" }]] as const) {
+      await expect(call(nobody, fn, args), fn).rejects.toThrow("identity_missing");
+    }
+    await expect(suggest(nobody)).rejects.toThrow("identity_missing");
+    await reviewAll(c.admin, false);
+  });
   it("strangers and waiting members see no neighbours or people", async () => {
     await suggest(c.mona);
     await reviewAll(c.admin);

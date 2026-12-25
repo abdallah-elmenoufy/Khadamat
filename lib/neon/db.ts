@@ -12,10 +12,23 @@ const getToken = cache(async (): Promise<string> => {
   redirect("/login");
 });
 
+/**
+ * Now and then Neon's Data API loses track of who is asking. The database then refuses with
+ * `identity_missing` before changing anything (see private.my_user_id), so asking again is safe.
+ */
+const fetchAsNeighbour: typeof fetch = async (input, init) => {
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(input, init);
+    if (response.ok || attempt === 5) return response;
+    if (!(await response.clone().text()).includes("identity_missing")) return response;
+  }
+};
+
 /** Acts as the signed-in neighbour, so row-level security applies. */
 export async function createClient() {
   return new PostgrestClient(process.env.NEON_DATA_API_URL!, {
     headers: { Authorization: `Bearer ${await getToken()}` },
+    fetch: fetchAsNeighbour,
   });
 }
 

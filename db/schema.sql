@@ -5,7 +5,7 @@
 --   * Tables grant SELECT only. Every write goes through a function below, so the
 --     rules (admin approval, one entry per phone, last admin...) live in one place.
 --   * Those functions are SECURITY DEFINER on purpose. Each one first resolves the
---     caller from auth.uid() with private.require_member / require_admin.
+--     caller from private.my_user_id() with private.require_member / require_admin.
 --   * Functions raise short codes ('not_admin', 'bad_phone'); the app translates them.
 
 create schema if not exists private;
@@ -149,28 +149,32 @@ create index admin_log_member_idx on public.admin_log (member_id);
 
 -- ---------------------------------------------------------------- helpers
 
--- Neon does not let the signed-in role use the auth schema, so policies ask through here
+-- Who is asking. Neon does not let the signed-in role use the auth schema, so policies ask here.
+-- About 1 in 200 Data API requests arrives without the caller's identity. Stopping there keeps
+-- a neighbour from seeing an empty app: nothing has been changed yet, and lib/neon/db.ts asks again.
 create function private.my_user_id() returns uuid
-language sql stable security definer set search_path = '' as $$
-  select auth.uid()
-$$;
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'identity_missing'; end if;
+  return auth.uid();
+end $$;
 
 create function private.my_groups() returns setof uuid
 language sql stable security definer set search_path = '' as $$
   select group_id from public.members
-  where user_id = (select auth.uid()) and status = 'approved'
+  where user_id = (select private.my_user_id()) and status = 'approved'
 $$;
 
 create function private.my_admin_groups() returns setof uuid
 language sql stable security definer set search_path = '' as $$
   select group_id from public.members
-  where user_id = (select auth.uid()) and status = 'approved' and role = 'admin'
+  where user_id = (select private.my_user_id()) and status = 'approved' and role = 'admin'
 $$;
 
 create function private.my_member_ids() returns setof uuid
 language sql stable security definer set search_path = '' as $$
   select id from public.members
-  where user_id = (select auth.uid()) and status = 'approved'
+  where user_id = (select private.my_user_id()) and status = 'approved'
 $$;
 
 revoke all on function private.my_user_id(), private.my_groups(), private.my_admin_groups(), private.my_member_ids() from public;
@@ -181,7 +185,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare m public.members;
 begin
   select * into m from public.members
-  where group_id = p_group and user_id = (select auth.uid()) and status = 'approved';
+  where group_id = p_group and user_id = (select private.my_user_id()) and status = 'approved';
   if m.id is null then raise exception 'not_member'; end if;
   return m;
 end $$;
@@ -353,7 +357,7 @@ grant select on public.directory to authenticated;
 
 create function public.needs_setup() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select (select auth.uid()) is not null and not exists (select 1 from public.groups)
+  select (select private.my_user_id()) is not null and not exists (select 1 from public.groups)
 $$;
 
 -- The first person to sign in on a fresh install opens the group and runs it.
@@ -361,12 +365,11 @@ create function public.create_first_group(p_group_name text, p_name text, p_buil
 language plpgsql security definer set search_path = '' as $$
 declare g uuid;
 begin
-  if (select auth.uid()) is null then raise exception 'not_signed_in'; end if;
   lock table public.groups in exclusive mode;
   if exists (select 1 from public.groups) then raise exception 'already_set_up'; end if;
   insert into public.groups (name) values (trim(p_group_name)) returning id into g;
   insert into public.members (group_id, user_id, name, building, role, status, is_owner)
-  values (g, (select auth.uid()), trim(p_name), trim(p_building), 'admin', 'approved', true);
+  values (g, (select private.my_user_id()), trim(p_name), trim(p_building), 'admin', 'approved', true);
   insert into public.invites (group_id, code) values (g, private.new_code());
   return g;
 end $$;
@@ -375,14 +378,13 @@ create function public.join_group(p_code text, p_name text, p_building text) ret
 language plpgsql security definer set search_path = '' as $$
 declare g uuid; current_status text;
 begin
-  if (select auth.uid()) is null then raise exception 'not_signed_in'; end if;
   select group_id into g from public.invites where code = p_code;
   if g is null then raise exception 'bad_invite'; end if;
   insert into public.members (group_id, user_id, name, building)
-  values (g, (select auth.uid()), trim(p_name), trim(p_building))
+  values (g, (select private.my_user_id()), trim(p_name), trim(p_building))
   on conflict (group_id, user_id) do nothing;
   select status into current_status from public.members
-  where group_id = g and user_id = (select auth.uid());
+  where group_id = g and user_id = (select private.my_user_id());
   return current_status;
 end $$;
 

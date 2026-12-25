@@ -34,7 +34,7 @@ export default async function Login({ searchParams }: Props) {
 
   return (
     <main className="page">
-      <div className="wall name-sign" style={{ marginTop: "8vh" }}>
+      <div className="wall name-sign" style={{ marginTop: "1vh" }}>
         <h1>خدمات</h1>
         <p>{next.startsWith("/join/") ? "جارك بيدعوك تدخل دليل الجيران" : "ناس جرّبها جيرانك"}</p>
       </div>
