@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { startTransition, useActionState, useState } from "react";
 import { readPaste } from "@/lib/paste";
 import type { Job } from "@/lib/types";

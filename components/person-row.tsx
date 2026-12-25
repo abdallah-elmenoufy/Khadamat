@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { neighbours } from "@/lib/arabic";
 import type { Job, Person } from "@/lib/types";
 

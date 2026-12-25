@@ -23,7 +23,7 @@ create table public.groups (
 create table public.members (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.groups on delete cascade,
-  user_id uuid references auth.users on delete set null,
+  user_id uuid references neon_auth."user" (id) on delete set null,
   name text not null check (char_length(name) between 2 and 60),
   building text not null default '' check (char_length(building) <= 40),
   role text not null default 'member' check (role in ('member', 'admin')),
@@ -149,6 +149,12 @@ create index admin_log_member_idx on public.admin_log (member_id);
 
 -- ---------------------------------------------------------------- helpers
 
+-- Neon does not let the signed-in role use the auth schema, so policies ask through here
+create function private.my_user_id() returns uuid
+language sql stable security definer set search_path = '' as $$
+  select auth.uid()
+$$;
+
 create function private.my_groups() returns setof uuid
 language sql stable security definer set search_path = '' as $$
   select group_id from public.members
@@ -167,8 +173,8 @@ language sql stable security definer set search_path = '' as $$
   where user_id = (select auth.uid()) and status = 'approved'
 $$;
 
-revoke all on function private.my_groups(), private.my_admin_groups(), private.my_member_ids() from public;
-grant execute on function private.my_groups(), private.my_admin_groups(), private.my_member_ids() to authenticated;
+revoke all on function private.my_user_id(), private.my_groups(), private.my_admin_groups(), private.my_member_ids() from public;
+grant execute on function private.my_user_id(), private.my_groups(), private.my_admin_groups(), private.my_member_ids() to authenticated;
 
 create function private.require_member(p_group uuid) returns public.members
 language plpgsql stable security definer set search_path = '' as $$
@@ -260,7 +266,7 @@ alter table public.reports enable row level security;
 alter table public.blocked_numbers enable row level security;
 alter table public.admin_log enable row level security;
 
-revoke all on all tables in schema public from anon, authenticated;
+revoke all on all tables in schema public from anonymous, authenticated;
 grant select on public.groups, public.members, public.invites, public.jobs, public.people,
   public.person_jobs, public.experiences, public.questions, public.answers, public.reports,
   public.blocked_numbers, public.admin_log to authenticated;
@@ -270,7 +276,7 @@ create policy "members read their group" on public.groups for select to authenti
 
 create policy "read own membership and approved neighbours" on public.members for select to authenticated
   using (
-    user_id = (select auth.uid())
+    user_id = (select private.my_user_id())
     or (group_id in (select private.my_groups()) and status <> 'pending')
     or group_id in (select private.my_admin_groups())
   );
@@ -340,7 +346,7 @@ left join lateral (
   where x.person_id = p.id and x.status = 'approved'
 ) e on true;
 
-revoke all on public.directory from anon, authenticated;
+revoke all on public.directory from anonymous, authenticated;
 grant select on public.directory to authenticated;
 
 -- ---------------------------------------------------------------- joining
@@ -647,10 +653,10 @@ end $$;
 
 -- ---------------------------------------------------------------- function access
 
-revoke execute on all functions in schema public from public, anon, authenticated;
-revoke execute on all functions in schema private from public, anon;
+revoke execute on all functions in schema public from public, anonymous, authenticated;
+revoke execute on all functions in schema private from public, anonymous;
 revoke execute on all functions in schema private from authenticated;
-grant execute on function private.my_groups(), private.my_admin_groups(), private.my_member_ids() to authenticated;
+grant execute on function private.my_user_id(), private.my_groups(), private.my_admin_groups(), private.my_member_ids() to authenticated;
 grant execute on function
   public.needs_setup(), public.create_first_group(text, text, text), public.join_group(text, text, text),
   public.set_member(uuid, text), public.new_invite(uuid),

@@ -1,23 +1,23 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { AskBox } from "@/components/ask-box";
 import { Pane } from "@/components/icons";
 import { askQuestion } from "@/lib/actions";
 import { ago, triedBy } from "@/lib/arabic";
 import { byTrust } from "@/lib/search";
 import { getJobs, getPeople, requireMember } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/neon/db";
 
 export const metadata: Metadata = { title: "الأسئلة" };
 
 export default async function Questions({ searchParams }: { searchParams: Promise<{ ask?: string }> }) {
   await requireMember();
-  const supabase = await createClient();
+  const db = await createClient();
   const [{ ask }, jobs, people, { data, error }] = await Promise.all([
     searchParams,
     getJobs(),
     getPeople(),
-    supabase
+    db
       .from("questions")
       .select("id, body, closed, created_at, members(name, status), answers(person_id)")
       .order("closed")

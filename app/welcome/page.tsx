@@ -4,15 +4,16 @@ import { ActionForm, Submit } from "@/components/ui";
 import { signOut } from "@/app/login/actions";
 import { createGroup } from "@/lib/actions";
 import { getMembership } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/neon/db";
 
 export const metadata: Metadata = { title: "أهلاً" };
 
 export default async function Welcome() {
   const member = await getMembership();
   if (member?.status === "approved") redirect("/");
-  const supabase = await createClient();
-  const { data: needsSetup } = member ? { data: false } : await supabase.rpc("needs_setup");
+  const db = await createClient();
+  const { data: needsSetup, error } = member ? { data: false } : await db.rpc("needs_setup");
+  if (error) throw error;
 
   return (
     <main className="page">

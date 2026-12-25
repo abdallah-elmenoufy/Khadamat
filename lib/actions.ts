@@ -5,15 +5,15 @@ import { redirect } from "next/navigation";
 import type { FormState } from "@/components/ui";
 import { explain } from "./errors";
 import { requireMember } from "./session";
-import { createClient } from "./supabase/server";
+import { createClient } from "./neon/db";
 
-// Every rule is checked inside the database functions these call (see supabase/migrations).
+// Every rule is checked inside the database functions these call (see db/schema.sql).
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
 
 async function call(fn: string, args: Record<string, unknown>) {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc(fn, args);
+  const db = await createClient();
+  const { data, error } = await db.rpc(fn, args);
   if (error && !/^[a-z_]+$/.test(error.message)) console.error(fn, error.code, error.message);
   return { data, error };
 }

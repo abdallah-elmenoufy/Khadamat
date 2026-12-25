@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { RecommendForm } from "@/components/recommend-form";
 import { recommend } from "@/lib/actions";
 import { getJobs, requireMember } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/neon/db";
 
 export const metadata: Metadata = { title: "رشّح حد" };
 
@@ -11,9 +11,9 @@ type Props = { searchParams: Promise<{ job?: string; question?: string }> };
 export default async function Recommend({ searchParams }: Props) {
   await requireMember();
   const [{ job, question }, jobs] = await Promise.all([searchParams, getJobs()]);
-  const supabase = await createClient();
+  const db = await createClient();
   const { data: q } = question
-    ? await supabase.from("questions").select("id, body").eq("id", question).maybeSingle()
+    ? await db.from("questions").select("id, body").eq("id", question).maybeSingle()
     : { data: null };
   return (
     <main className="page with-tabs">

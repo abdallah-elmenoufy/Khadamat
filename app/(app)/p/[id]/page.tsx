@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { ExperienceFields } from "@/components/experience-fields";
 import { Icon, Pane } from "@/components/icons";
@@ -9,7 +9,7 @@ import { addExperience, deleteMyExperience, reportPerson, settlePerson, updatePe
 import { ago, blockNumber, isOld, trustLine } from "@/lib/arabic";
 import { isMobile, showPhone, whatsappLink } from "@/lib/phone";
 import { getJobs, requireMember } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/neon/db";
 import type { Person } from "@/lib/types";
 
 export const metadata: Metadata = { title: "ترشيح" };
@@ -20,10 +20,10 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const me = await requireMember();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const supabase = await createClient();
+  const db = await createClient();
   const [{ data }, { data: rows }, jobs] = await Promise.all([
-    supabase.from("directory").select("*").eq("id", id).maybeSingle(),
-    supabase
+    db.from("directory").select("*").eq("id", id).maybeSingle(),
+    db
       .from("experiences")
       .select("id, member_id, times_used, would_call_again, comment, is_relative, status, updated_at, members(name, building, status)")
       .eq("person_id", id)

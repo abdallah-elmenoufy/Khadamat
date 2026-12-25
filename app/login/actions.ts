@@ -1,96 +1,115 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/ui";
+import { westernDigits } from "@/lib/arabic";
+import { auth } from "@/lib/neon/auth";
 import { safeNext } from "@/lib/safe-next";
-import { createClient } from "@/lib/supabase/server";
+import { UNNAMED } from "./unnamed";
 
+const EMAIL = "login_email";
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
+const secret = (data: FormData) => String(data.get("passphrase") ?? "");
+const code = (data: FormData) => westernDigits(text(data, "code")).replace(/\D/g, "");
 
-async function callbackUrl(next: string) {
-  // Next.js has already checked that Origin matches the host; Supabase checks it against its allow list.
-  const origin = (await headers()).get("origin");
-  return `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
-}
-
-function explain(code: string | undefined): string {
-  switch (code) {
+// The SDK renames the codes that Neon Auth sends; these are its names.
+function explain(error: { code?: string; status?: number }): string {
+  switch (error.code) {
     case "invalid_credentials":
       return "الإيميل أو جملة السر مش مظبوطين.";
-    case "email_not_confirmed":
-      return "أكّد إيميلك الأول من الرسالة اللي بعتناهالك.";
     case "weak_password":
-      return "جملة السر سهلة أو قصيرة. اكتب ١٢ حرف على الأقل، ٣ أو ٤ كلمات مثلاً.";
-    case "same_password":
-      return "دي نفس جملة السر القديمة. اختار واحدة جديدة.";
-    case "over_email_send_rate_limit":
-    case "over_request_rate_limit":
-      return "محاولات كتير ورا بعض. استنى شوية وجرّب تاني.";
+      return "جملة السر لازم تكون من ١٢ لـ ٧٢ حرف. اكتب ٣ أو ٤ كلمات مثلاً.";
     case "email_address_invalid":
     case "validation_failed":
       return "الإيميل مش مظبوط. راجعه وجرّب تاني.";
+    case "over_email_send_rate_limit":
+    case "over_request_rate_limit":
+      return "محاولات كتير ورا بعض. استنى شوية وجرّب تاني.";
     default:
+      console.error("sign-in", error.status, error.code);
       return "حصلت مشكلة ومدخلتش. جرّب تاني.";
   }
 }
 
+/** Wrong, expired and tried-too-often codes come back alike. */
+const explainCode = (error: { code?: string; status?: number }) =>
+  error.code !== "weak_password" && [400, 403].includes(error.status ?? 0)
+    ? "الكود غلط أو وقته خلص. راجعه، أو اطلب كود جديد."
+    : explain(error);
+
+const tooShort = (passphrase: string) => passphrase.length < 12 && { error: explain({ code: "weak_password" }) };
+
+/** Go and type the code we emailed. A short-lived cookie remembers the address, so it stays out of the URL. */
+async function askForCode(mode: "code" | "reset", email: string, next: string): Promise<never> {
+  (await cookies()).set(EMAIL, email, { httpOnly: true, secure: true, sameSite: "lax", maxAge: 1800, path: "/login" });
+  redirect(`/login?${new URLSearchParams({ mode, ...(next !== "/" && { next }) })}`);
+}
+
 export async function withGoogle(_: FormState, data: FormData): Promise<FormState> {
-  const supabase = await createClient();
-  const { data: oauth, error } = await supabase.auth.signInWithOAuth({
+  // Next.js has already checked that Origin matches the host; Neon Auth checks it against its trusted domains.
+  const origin = (await headers()).get("origin") ?? "";
+  const { data: google, error } = await auth.signIn.social({
     provider: "google",
-    options: { redirectTo: await callbackUrl(safeNext(data.get("next"))) },
+    callbackURL: origin + safeNext(data.get("next")),
+    errorCallbackURL: `${origin}/login`,
   });
-  if (error || !oauth.url) return { error: explain(error?.code) };
-  redirect(oauth.url);
+  if (error || !google?.url) return { error: explain(error ?? {}) };
+  redirect(google.url);
 }
 
 export async function signIn(_: FormState, data: FormData): Promise<FormState> {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
-    email: text(data, "email"),
-    password: String(data.get("passphrase") ?? ""),
-  });
-  if (error) return { error: explain(error.code) };
-  redirect(safeNext(data.get("next")));
+  const email = text(data, "email");
+  const next = safeNext(data.get("next"));
+  const { error } = await auth.signIn.email({ email, password: secret(data) });
+  // the passphrase was right, and a fresh code is on its way
+  if (error?.code === "email_not_confirmed") return askForCode("code", email, next);
+  if (error) return { error: explain(error) };
+  redirect(next);
 }
 
 export async function signUp(_: FormState, data: FormData): Promise<FormState> {
-  const passphrase = String(data.get("passphrase") ?? "");
-  if (passphrase.length < 12) return { error: explain("weak_password") };
-  const supabase = await createClient();
-  const next = safeNext(data.get("next"));
-  const { data: result, error } = await supabase.auth.signUp({
-    email: text(data, "email"),
-    password: passphrase,
-    options: { emailRedirectTo: await callbackUrl(next) },
-  });
-  if (error) return { error: explain(error.code) };
-  if (result.session) redirect(next);
-  // Supabase answers the same way when the email already has an account, so nobody can probe for members.
-  return { done: "بعتنالك رسالة على إيميلك. افتحها واضغط «أكّد إيميلي». لو عندك حساب قبل كده، ادخل بيه على طول." };
+  const email = text(data, "email");
+  const password = secret(data);
+  const short = tooShort(password);
+  if (short) return short;
+  // The answer is the same when the email already has an account, so nobody can probe for members.
+  const { error } = await auth.signUp.email({ email, password, name: UNNAMED });
+  if (error) return { error: explain(error) };
+  return askForCode("code", email, safeNext(data.get("next")));
+}
+
+export async function confirmEmail(_: FormState, data: FormData): Promise<FormState> {
+  const { error } = await auth.emailOtp.verifyEmail({ email: text(data, "email"), otp: code(data) });
+  if (error) return { error: explainCode(error) };
+  (await cookies()).delete({ name: EMAIL, path: "/login" });
+  redirect(safeNext(data.get("next")));
+}
+
+export async function resendCode(email: string): Promise<FormState> {
+  const { error } = await auth.emailOtp.sendVerificationOtp({ email, type: "email-verification" });
+  return error ? { error: explain(error) } : { done: "بعتنا كود جديد." };
 }
 
 export async function forgot(_: FormState, data: FormData): Promise<FormState> {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(text(data, "email"), {
-    redirectTo: await callbackUrl("/new-passphrase"),
-  });
-  if (error) return { error: explain(error.code) };
-  return { done: "لو الإيميل ده مسجّل عندنا، هتلاقي عليه رسالة تختار منها جملة سر جديدة." };
+  const email = text(data, "email");
+  const { error } = await auth.emailOtp.sendVerificationOtp({ email, type: "forget-password" });
+  if (error) return { error: explain(error) };
+  return askForCode("reset", email, safeNext(data.get("next")));
 }
 
 export async function newPassphrase(_: FormState, data: FormData): Promise<FormState> {
-  const passphrase = String(data.get("passphrase") ?? "");
-  if (passphrase.length < 12) return { error: explain("weak_password") };
-  const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password: passphrase });
-  if (error) return { error: explain(error.code) };
-  redirect("/");
+  const email = text(data, "email");
+  const password = secret(data);
+  const short = tooShort(password);
+  if (short) return short;
+  const { error } = await auth.emailOtp.resetPassword({ email, otp: code(data), password });
+  if (error) return { error: explainCode(error) };
+  (await cookies()).delete({ name: EMAIL, path: "/login" });
+  return signIn({}, data);
 }
 
 export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "local" });
+  await auth.signOut();
   redirect("/login");
 }

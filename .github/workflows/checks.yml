@@ -19,13 +19,11 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only
+          NEON_AUTH_BASE_URL: https://auth.invalid
+          NEON_DATA_API_URL: https://data.invalid
+          NEON_AUTH_COOKIE_SECRET: build-only-build-only-build-only-1234
   access:
     runs-on: ubuntu-latest
-    env:
-      SUPABASE_AUTH_GOOGLE_CLIENT_ID: ci
-      SUPABASE_AUTH_GOOGLE_SECRET: ci
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,5 +31,4 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor,postgres-meta
       - run: npm run test:access

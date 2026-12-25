@@ -8,11 +8,11 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run tests/lib.test.ts",
-    "test:access": "vitest run tests/access.test.ts"
+    "test:access": "docker compose -f tests/stack/compose.yaml up -d --wait && vitest run tests/access.test.ts; code=$?; docker compose -f tests/stack/compose.yaml down -v; exit $code"
   },
   "dependencies": {
-    "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.121.0",
+    "@neon/auth": "0.9.0",
+    "@supabase/postgrest-js": "2.121.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -21,7 +21,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "supabase": "3.8.0",
+    "jose": "6.2.5",
     "typescript": "^5",
     "vitest": "5.1.2"
   }

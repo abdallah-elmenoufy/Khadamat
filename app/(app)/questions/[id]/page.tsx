@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { Icon, Pane } from "@/components/icons";
 import { jobNames } from "@/components/person-row";
@@ -9,7 +9,7 @@ import { answerQuestion, settleQuestion } from "@/lib/actions";
 import { ago, trustLine } from "@/lib/arabic";
 import { byTrust, suggestFor } from "@/lib/search";
 import { getJobs, getPeople, requireMember } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/neon/db";
 
 export const metadata: Metadata = { title: "سؤال" };
 
@@ -19,9 +19,9 @@ export default async function Question({ params }: { params: Promise<{ id: strin
   const me = await requireMember();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const supabase = await createClient();
+  const db = await createClient();
   const [{ data: q }, jobs, people, head] = await Promise.all([
-    supabase.from("questions").select("id, body, closed, created_at, member_id, members(name, status), answers(person_id)").eq("id", id).maybeSingle(),
+    db.from("questions").select("id, body, closed, created_at, member_id, members(name, status), answers(person_id)").eq("id", id).maybeSingle(),
     getJobs(),
     getPeople(),
     headers(),

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useMemo, useState } from "react";
 import { recommendations } from "@/lib/arabic";
 import { byTrust, jobMatches, searchPeople } from "@/lib/search";

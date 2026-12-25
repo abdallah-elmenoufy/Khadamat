@@ -1,51 +1,46 @@
-// Runs against the local Supabase stack: npx supabase start && npm run test:access
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+// Runs against a throwaway database: npm run test:access starts it, and removes it afterwards
+import { PostgrestClient } from "@supabase/postgrest-js";
+import { SignJWT } from "jose";
 import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const env = JSON.parse(execFileSync("npx", ["supabase", "status", "-o", "json"], { stdio: ["ignore", "pipe", "ignore"] }).toString());
-const opts = { auth: { persistSession: false, autoRefreshToken: false } };
-const service = createClient(env.API_URL, env.SECRET_KEY, opts);
-const anon = createClient(env.API_URL, env.PUBLISHABLE_KEY, opts);
-const run = Date.now().toString(36);
-
-async function signUp(name: string): Promise<SupabaseClient> {
-  const email = `${name}-${run}@example.com`;
-  const password = "four quiet blue doors";
-  const { error } = await service.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) throw error;
-  const client = createClient(env.API_URL, env.PUBLISHABLE_KEY, opts);
-  const { error: e2 } = await client.auth.signInWithPassword({ email, password });
-  if (e2) throw e2;
-  return client;
-}
+const url = "http://127.0.0.1:54331";
+const key = new TextEncoder().encode("local-only-secret-for-the-access-tests");
+const anon = new PostgrestClient(url);
 
 const sql = (q: string) =>
-  execFileSync("docker", ["exec", "supabase_db_khadamat", "psql", "-U", "postgres", "-tAc", q]).toString().trim();
+  execFileSync("docker", ["exec", "khadamat-test-db-1", "psql", "-U", "postgres", "-qtAc", q]).toString().trim();
+
+/** A signed-in neighbour, with the kind of token Neon Auth issues. */
+async function signUp(name: string): Promise<PostgrestClient> {
+  const user = sql(`insert into neon_auth."user" (email) values ('${name}@example.com') returning id`);
+  const token = await new SignJWT({ role: "authenticated" }).setProtectedHeader({ alg: "HS256" }).setSubject(user).setExpirationTime("10m").sign(key);
+  return new PostgrestClient(url, { headers: { Authorization: `Bearer ${token}` } });
+}
 
 let group: string;
 let code: string;
-const c: Record<string, SupabaseClient> = {};
+const c: Record<string, PostgrestClient> = {};
 const id: Record<string, string> = {};
 
-const call = async (who: SupabaseClient, fn: string, args: Record<string, unknown> = {}) => {
+const call = async (who: PostgrestClient, fn: string, args: Record<string, unknown> = {}) => {
   const { data, error } = await who.rpc(fn, args);
   if (error) throw new Error(error.message);
   return data;
 };
-const suggest = (who: SupabaseClient, over: Record<string, unknown> = {}) =>
+const suggest = (who: PostgrestClient, over: Record<string, unknown> = {}) =>
   call(who, "recommend", {
     p_group: group, p_name: "الأسطى حسن", p_phone: "01001234567", p_jobs: ["cars"], p_landmark: "قدام المدرسة",
     p_hours: "", p_comes_home: false, p_times: 2, p_again: true, p_comment: "شغل كويس", p_relative: false, p_agreed: true, ...over,
   });
-const directory = async (who: SupabaseClient) => (await who.from("directory").select("*").eq("status", "listed")).data ?? [];
-const reviewAll = async (who: SupabaseClient, approve = true) => {
+const directory = async (who: PostgrestClient) => (await who.from("directory").select("*").eq("status", "listed")).data ?? [];
+const reviewAll = async (who: PostgrestClient, approve = true) => {
   const { data } = await who.from("experiences").select("id").eq("status", "pending");
   for (const x of data ?? []) await call(who, "review_experience", { p_experience: x.id, p_approve: approve });
 };
 
 beforeAll(async () => {
-  sql("truncate public.groups cascade");
+  sql(`truncate public.groups cascade; delete from neon_auth."user"`);
   for (const n of ["admin", "admin2", "mona", "karim", "stranger", "waiting"]) c[n] = await signUp(n);
   group = await call(c.admin, "create_first_group", { p_group_name: "جيران", p_name: "Admin", p_building: "1" });
   code = (await c.admin.from("invites").select("code").single()).data!.code;

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Icon } from "@/components/icons";
 import { InviteLink } from "@/components/invite-link";
 import { jobNames } from "@/components/person-row";
@@ -9,7 +9,7 @@ import { newInvite, reviewExperience, setMember, settlePerson } from "@/lib/acti
 import { ago, times } from "@/lib/arabic";
 import { showPhone } from "@/lib/phone";
 import { getGroupName, getJobs, requireAdmin } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/neon/db";
 import type { Member } from "@/lib/types";
 
 export const metadata: Metadata = { title: "شغل الأدمن" };
@@ -23,17 +23,17 @@ type Report = { person_id: string; reason: string; members: { name: string } | n
 
 export default async function Admin() {
   const me = await requireAdmin();
-  const supabase = await createClient();
+  const db = await createClient();
   const [members, reviews, reports, half, invite, group, jobs, head] = await Promise.all([
-    supabase.from("members").select("*").order("created_at"),
-    supabase
+    db.from("members").select("*").order("created_at"),
+    db
       .from("experiences")
       .select("id, member_id, times_used, would_call_again, comment, is_relative, updated_at, members(name), people(id, name, phone, landmark, status, person_jobs(job_id))")
       .eq("status", "pending")
       .order("updated_at"),
-    supabase.from("reports").select("person_id, reason, members(name), people(name, status)").eq("resolved", false).order("created_at"),
-    supabase.from("directory").select("id, name, job_ids, neighbours").eq("status", "pending").gt("neighbours", 0),
-    supabase.from("invites").select("code").maybeSingle(),
+    db.from("reports").select("person_id, reason, members(name), people(name, status)").eq("resolved", false).order("created_at"),
+    db.from("directory").select("id, name, job_ids, neighbours").eq("status", "pending").gt("neighbours", 0),
+    db.from("invites").select("code").maybeSingle(),
     getGroupName(),
     getJobs(),
     headers(),

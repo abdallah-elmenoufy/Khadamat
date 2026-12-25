@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { signOut } from "@/app/login/actions";
 import { getGroupName, requireMember } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/neon/db";
 
 export const metadata: Metadata = { title: "أنا" };
 
@@ -10,9 +10,9 @@ const STATUS = { pending: "مستني الأدمن", approved: "ظاهر للج�
 
 export default async function Me() {
   const me = await requireMember();
-  const supabase = await createClient();
+  const db = await createClient();
   const [{ data: mine }, group] = await Promise.all([
-    supabase.from("experiences").select("id, status, people(id, name, status)").eq("member_id", me.id).order("updated_at", { ascending: false }),
+    db.from("experiences").select("id, status, people(id, name, status)").eq("member_id", me.id).order("updated_at", { ascending: false }),
     getGroupName(),
   ]);
 

@@ -1,17 +1,15 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { createClient } from "./supabase/server";
+import { createClient, getUserId } from "./neon/db";
 import type { Job, Member, Person } from "./types";
 
 export const getMembership = cache(async (): Promise<Member | null> => {
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getClaims();
-  if (!auth?.claims) redirect("/login");
-  const { data, error } = await supabase
+  const db = await createClient();
+  const { data, error } = await db
     .from("members")
     .select("*")
-    .eq("user_id", auth.claims.sub)
+    .eq("user_id", await getUserId())
     .order("created_at")
     .limit(1)
     .maybeSingle();
@@ -33,21 +31,21 @@ export async function requireAdmin(): Promise<Member> {
 }
 
 export const getGroupName = cache(async (): Promise<string> => {
-  const supabase = await createClient();
-  const { data } = await supabase.from("groups").select("name").limit(1).maybeSingle();
+  const db = await createClient();
+  const { data } = await db.from("groups").select("name").limit(1).maybeSingle();
   return data?.name ?? "";
 });
 
 export const getJobs = cache(async (): Promise<Job[]> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("jobs").select("id, name, words, min_neighbours, sensitive").order("sort");
+  const db = await createClient();
+  const { data, error } = await db.from("jobs").select("id, name, words, min_neighbours, sensitive").order("sort");
   if (error) throw error;
   return data;
 });
 
 export const getPeople = cache(async (): Promise<Person[]> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  const db = await createClient();
+  const { data, error } = await db
     .from("directory")
     .select("*")
     .eq("status", "listed")

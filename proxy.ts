@@ -1,34 +1,25 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseEnv } from "@/lib/supabase/env";
+import { auth } from "@/lib/neon/auth";
 
-const OPEN = ["/login", "/auth"];
+const guard = auth.middleware({ loginUrl: "/login" });
+const VERIFIER = "neon_auth_session_verifier";
 
-/** Refresh the session cookie, and send signed-out visitors to the login page. */
+/** Finish a Google sign-in, refresh the session cookie, and send signed-out visitors to the login page. */
 export async function proxy(request: NextRequest) {
-  const { url, key } = supabaseEnv();
-  let response = NextResponse.next({ request });
+  const response = await guard(request);
+  const target = response.headers.get("location");
+  if (!target || new URL(target, request.url).pathname !== "/login") return response;
 
-  const supabase = createServerClient(url, key, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (list, headers) => {
-        for (const { name, value } of list) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of list) response.cookies.set(name, value, options);
-        for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value);
-      },
-    },
-  });
-
-  const { data } = await supabase.auth.getClaims();
-  const path = request.nextUrl.pathname;
-  if (data?.claims || OPEN.some((p) => path === p || path.startsWith(`${p}/`))) return response;
-
+  // come back to the same page after signing in
+  const wanted = new URL(request.url);
+  const failed = wanted.searchParams.has(VERIFIER) || wanted.searchParams.has("error");
+  wanted.searchParams.delete(VERIFIER);
+  wanted.searchParams.delete("error");
   const login = new URL("/login", request.url);
-  if (path !== "/") login.searchParams.set("next", path + request.nextUrl.search);
+  if (wanted.pathname !== "/") login.searchParams.set("next", wanted.pathname + wanted.search);
+  if (failed) login.searchParams.set("error", "google");
   const redirect = NextResponse.redirect(login);
-  for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+  for (const cookie of response.headers.getSetCookie()) redirect.headers.append("Set-Cookie", cookie);
   return redirect;
 }
 
