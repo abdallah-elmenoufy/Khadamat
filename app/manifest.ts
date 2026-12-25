@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     dir: "rtl",
     start_url: "/",
     display: "standalone",
-    background_color: "#E6EDF8",
-    theme_color: "#E6EDF8",
+    background_color: "#CDD2D3",
+    theme_color: "#CDD2D3",
     icons: [
       { src: "/icon.png", sizes: "512x512", type: "image/png" },
       { src: "/icon.png", sizes: "512x512", type: "image/png", purpose: "maskable" },

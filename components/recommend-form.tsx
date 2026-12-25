@@ -60,7 +60,7 @@ export function RecommendForm({ jobs, job, action, backTo }: { jobs: Job[]; job?
           </div>
         </div>
       ) : (
-        <button type="button" className="sign button blue" onClick={() => setPasting(true)}><Icon name="paste" size={20} />الصق رسالة من الواتساب</button>
+        <button type="button" className="button dark" onClick={() => setPasting(true)}><Icon name="paste" size={20} />الصق رسالة من الواتساب</button>
       )}
 
       <label className="field">اسمه<input {...bind("name")} required minLength={2} maxLength={80} placeholder="الأسطى حسن" /></label>

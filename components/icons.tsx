@@ -32,13 +32,9 @@ export function Icon({ name, size = 22, width = 2 }: { name: string; size?: numb
   );
 }
 
-export function Glass({ full = true, size = 21 }: { full?: boolean; size?: number }) {
-  return (
-    <svg width={size} height={size * 1.25} viewBox="0 0 24 30" aria-hidden="true">
-      {full && <path d="M6 9.500L7.600 26h8.800L18 9.500z" fill="var(--tea)" />}
-      <path d="M4.500 2.500L7 27.500h10l2.500-25z" fill="none" stroke="var(--ink)" strokeWidth="1.800" strokeLinejoin="round" strokeDasharray={full ? undefined : "2.500 2.500"} />
-    </svg>
-  );
+/** A single window, lit when a neighbour knows someone. */
+export function Pane({ lit = false, wide = false, children }: { lit?: boolean; wide?: boolean; children?: React.ReactNode }) {
+  return <span className={`pane${lit ? " lit" : ""}${wide ? " wide" : ""}`} aria-hidden={children ? undefined : true}>{children}</span>;
 }
 
 export function GoogleMark() {

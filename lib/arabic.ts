@@ -59,6 +59,15 @@ export function trustLine(p: { neighbours: number; uses: number; again: number; 
   return `${used}: ${easternDigits(p.again)} هيكلموه تاني، و${easternDigits(p.not_again)} لأ.`;
 }
 
+export const triedBy = (p: { name: string; neighbours: number }) =>
+  p.neighbours === 0 ? `${p.name}، لسه محدّش جرّبه` : `${neighbours(p.neighbours)} ${p.neighbours === 1 ? "جرّب" : "جرّبوا"} ${p.name}`;
+
+/** "عمارة 12" and "12" give "١٢". Anything longer, like a street, gives null. */
+export function blockNumber(building = ""): string | null {
+  const m = /^(?:عمار[هة]\s*)?(\d{1,4})$/.exec(westernDigits(building.trim()));
+  return m && easternDigits(m[1]);
+}
+
 export function ago(date: string, now = Date.now()): string {
   const days = Math.floor((now - Date.parse(date)) / 86_400_000);
   if (days < 1) return "النهارده";

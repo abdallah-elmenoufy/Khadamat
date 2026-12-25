@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExperienceFields } from "@/components/experience-fields";
-import { Icon } from "@/components/icons";
+import { Icon, Pane } from "@/components/icons";
 import { jobNames } from "@/components/person-row";
 import { ActionForm, Submit, TapButton } from "@/components/ui";
 import { addExperience, deleteMyExperience, reportPerson, settlePerson, updatePerson } from "@/lib/actions";
-import { ago, isOld, trustLine } from "@/lib/arabic";
+import { ago, blockNumber, isOld, trustLine } from "@/lib/arabic";
 import { isMobile, showPhone, whatsappLink } from "@/lib/phone";
 import { getJobs, requireMember } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -38,19 +38,21 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
   return (
     <main className="page with-tabs">
-      <Link className="back" href="/"><Icon name="back" />الدليل</Link>
-      <div className="sign name-sign">
-        <h1>{person.name}</h1>
-        <p>{jobNames(person, jobs)}</p>
-      </div>
+      <header className="wall top">
+        <Link className="back" href="/"><Icon name="back" />الدليل</Link>
+        <div>
+          <h1>{person.name}</h1>
+          <p>{jobNames(person, jobs)}</p>
+        </div>
+        <div className={isMobile(person.phone) ? "pair" : "stack"}>
+          <a className="button" href={`tel:${person.phone}`}><Icon name="phone" />اتصل</a>
+          {isMobile(person.phone) && <a className="button light" href={whatsappLink(person.phone)} target="_blank" rel="noreferrer"><Icon name="chat" />واتساب</a>}
+        </div>
+      </header>
       {person.status !== "listed" && <p className="notice">{person.status === "hidden" ? "مخفي عن الجيران لحد ما الأدمن يراجع البلاغات." : "لسه مش ظاهر للجيران."}</p>}
-      <p style={{ fontSize: "1.2rem", fontWeight: 600 }}>{trustLine(person)}</p>
+      <p style={{ fontSize: "1.2rem", fontWeight: 800 }}>{trustLine(person)}</p>
       {isOld(person.last_at) && <p className="notice">آخر حد جرّبه {ago(person.last_at!)}. اتأكد من الرقم والسعر.</p>}
 
-      <div className={isMobile(person.phone) ? "pair" : "stack"}>
-        <a className="button" href={`tel:${person.phone}`}><Icon name="phone" />اتصل</a>
-        {isMobile(person.phone) && <a className="button dark" href={whatsappLink(person.phone)} target="_blank" rel="noreferrer"><Icon name="chat" />واتساب</a>}
-      </div>
       <div className="stack">
         <p className="fact"><Icon name="phone" /><span dir="ltr">{showPhone(person.phone)}</span></p>
         {person.landmark && <p className="fact"><Icon name="pin" /><span>{person.landmark}</span></p>}
@@ -58,18 +60,23 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         {person.hours && <p className="fact"><Icon name="clock" /><span>{person.hours}</span></p>}
       </div>
 
-      <section className="panel stack">
+      <section className="stack">
         <h2 className="section">الجيران قالوا إيه</h2>
         {shown.length === 0 && <p>لسه مفيش كلام من الجيران.</p>}
         {shown.map((r) => {
           const author = r.members as unknown as { name: string; building: string; status: string } | null;
+          const known = author?.status === "approved" ? author : null;
+          const block = blockNumber(known?.building);
           return (
-            <div key={r.id} className="stack tight">
+            <div key={r.id} className="panel said">
+              <Pane lit={r.times_used > 0} wide>{block ? <>عمارة<strong>{block}</strong></> : <Icon name="home" />}</Pane>
+              <div>
               <p className="break">{r.comment || (r.times_used === 0 ? "أعرفه، بس ماجرّبتوش بنفسي." : r.would_call_again ? "هكلّمه تاني." : "مش هكلّمه تاني.")}</p>
               {r.comment && r.would_call_again === false && <p className="danger">مش هيكلّمه تاني</p>}
               <p className="quiet">
-                {[author?.status === "approved" ? author.name : "جار سابق", author?.status === "approved" && author.building, ago(r.updated_at), r.is_relative && "قريبه أو شغله"].filter(Boolean).join("، ")}
+                {[known?.name ?? "جار سابق", !block && known?.building, ago(r.updated_at), r.is_relative && "قريبه أو شغله"].filter(Boolean).join("، ")}
               </p>
+              </div>
             </div>
           );
         })}
@@ -91,7 +98,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       {person.status === "listed" && (
         <details>
           <summary className="link plain">فيه معلومة غلط؟</summary>
-          <ActionForm action={reportPerson.bind(null, id)} submit={<Submit className="button blue wide">بلّغ الأدمن</Submit>}>
+          <ActionForm action={reportPerson.bind(null, id)} submit={<Submit className="button dark wide">بلّغ الأدمن</Submit>}>
             <label className="field">إيه الغلط؟<input name="reason" required minLength={3} maxLength={300} placeholder="الرقم مقفول" /></label>
           </ActionForm>
         </details>
@@ -101,7 +108,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         <details>
           <summary className="link plain">تعديل الأدمن</summary>
           <div className="stack">
-            <ActionForm action={updatePerson.bind(null, id)} submit={<Submit className="button blue wide">احفظ التعديل</Submit>}>
+            <ActionForm action={updatePerson.bind(null, id)} submit={<Submit className="button dark wide">احفظ التعديل</Submit>}>
               <label className="field">الاسم<input name="name" defaultValue={person.name} required minLength={2} maxLength={80} /></label>
               <label className="field">الرقم<input name="phone" type="tel" className="ltr" defaultValue={showPhone(person.phone)} required maxLength={30} /></label>
               <label className="field">المكان بالعلامات<input name="landmark" defaultValue={person.landmark} maxLength={200} /></label>

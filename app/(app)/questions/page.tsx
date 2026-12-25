@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AskBox } from "@/components/ask-box";
-import { Glasses } from "@/components/glasses";
-import { Glass } from "@/components/icons";
+import { Pane } from "@/components/icons";
 import { askQuestion } from "@/lib/actions";
-import { ago } from "@/lib/arabic";
+import { ago, triedBy } from "@/lib/arabic";
 import { byTrust } from "@/lib/search";
 import { getJobs, getPeople, requireMember } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -36,12 +35,12 @@ export default async function Questions({ searchParams }: { searchParams: Promis
         const answers = q.answers.flatMap((a) => people.find((p) => p.id === a.person_id) ?? []).sort(byTrust);
         return (
           <article key={q.id} className="question">
-            <Link href={`/questions/${q.id}`} style={{ color: "inherit" }}><h2>{q.body}</h2></Link>
-            {answers.slice(0, 2).map((p) => <Glasses key={p.id} person={p} />)}
-            {answers.length === 0 && <span className="glasses"><Glass full={false} /><span>لسه محدّش رد</span></span>}
-            <div className="row">
+            <Pane lit={answers.length > 0} />
+            <div>
+              <Link href={`/questions/${q.id}`}><h2>{q.body}</h2></Link>
               <span className="quiet">{author?.status === "approved" ? author.name : "جار سابق"}، {ago(q.created_at)}{q.closed && "، اتحل"}</span>
-              {!q.closed && <Link className="button small blue" href={`/recommend?question=${q.id}`}>أعرف حد</Link>}
+              {answers.slice(0, 2).map((p) => <p key={p.id}>{triedBy(p)}</p>)}
+              {!q.closed && <Link className={answers.length ? "link" : "button small"} href={`/recommend?question=${q.id}`}>{answers.length ? "أعرف حد تاني" : "أعرف حد، نوّر الشباك"}</Link>}
             </div>
           </article>
         );

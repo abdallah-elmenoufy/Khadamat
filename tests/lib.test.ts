@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, fold, neighbours, times, trustLine } from "@/lib/arabic";
+import { ago, blockNumber, fold, neighbours, times, trustLine } from "@/lib/arabic";
 import { readPaste } from "@/lib/paste";
 import { findPhone, showPhone } from "@/lib/phone";
 import { searchPeople, suggestFor } from "@/lib/search";
@@ -26,6 +26,9 @@ describe("Arabic text", () => {
   it("folds spelling variants", () => {
     expect(fold("سبّاك أحمد")).toBe(fold("سباك احمد"));
     expect(fold("عربية")).toBe(fold("عربيه"));
+  });
+  it("reads a building number only when that is all there is", () => {
+    expect(["عمارة ١٢", "عماره 7", "٩", "فيلا ٣ شارع ٥", ""].map((b) => blockNumber(b))).toEqual(["١٢", "٧", "٩", null, null]);
   });
   it("counts the Arabic way", () => {
     expect([1, 2, 3, 10, 11, 103].map(neighbours)).toEqual(["جار واحد", "جارين", "٣ جيران", "١٠ جيران", "١١ جار", "١٠٣ جيران"]);

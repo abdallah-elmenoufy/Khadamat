@@ -30,7 +30,7 @@ export default async function Welcome() {
         <>
           <h1 className="title">فاضل خطوة</h1>
           <p>طلبك وصل للأدمن يا {member.name}. أول ما يوافق، افتح الصفحة دي تاني وهتلاقي الدليل.</p>
-          <a className="button blue" href="/">شوف لو الأدمن وافق</a>
+          <a className="button dark" href="/">شوف لو الأدمن وافق</a>
         </>
       ) : member ? (
         <>

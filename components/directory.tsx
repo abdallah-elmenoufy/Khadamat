@@ -23,9 +23,9 @@ export function Directory({ people, jobs, jobId }: { people: Person[]; jobs: Job
   const results = typed ? searchPeople(people, jobs, query) : job ? people.filter((p) => p.job_ids.includes(job.id)).sort(byTrust) : null;
   const wantedJob = typed ? jobs.find((j) => jobMatches(j, query)) : job;
 
-  // jobs with people first, then the most common ones, so the wall of signs is never empty
-  const signs = [...jobs].sort((a, b) => Number(counts.has(b.id)) - Number(counts.has(a.id)));
-  const shown = showAll ? signs : signs.slice(0, 6);
+  // jobs with people first, then the most common ones, so the building always has lit windows at the top
+  const windows = [...jobs].sort((a, b) => Number(counts.has(b.id)) - Number(counts.has(a.id)));
+  const shown = showAll ? windows : windows.slice(0, 8);
 
   return (
     <>
@@ -57,24 +57,30 @@ export function Directory({ people, jobs, jobId }: { people: Person[]; jobs: Job
         </section>
       ) : (
         <>
-          <ul className="signs">
-            {shown.map((j) => (
-              <li key={j.id}>
-                <Link className="sign job-sign" href={`/?job=${j.id}`}>
-                  <span>
-                    <strong>{j.name}</strong>
-                    <small>{counts.has(j.id) ? recommendations(counts.get(j.id)!) : "لسه فاضي"}</small>
-                  </span>
-                  <Icon name={j.id} size={28} width={1.8} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {signs.length > 6 && (
-            <button type="button" className="link" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
-              {showAll ? "اعرض أقل" : "كل المهن"}
-            </button>
-          )}
+          <div className="building">
+            <div className="wall">
+              <ul className="windows">
+                {shown.map((j) => (
+                  <li key={j.id}>
+                    <Link className={counts.has(j.id) ? "window lit" : "window"} href={`/?job=${j.id}`}>
+                      <Icon name={j.id} size={32} />
+                      <strong>{j.name}</strong>
+                      <small>{counts.has(j.id) ? recommendations(counts.get(j.id)!) : "لسه مفيش"}</small>
+                    </Link>
+                  </li>
+                ))}
+                {windows.length > 8 && (
+                  <li>
+                    <button type="button" className="window" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
+                      <Icon name={showAll ? "minus" : "plus"} size={32} />
+                      <strong>{showAll ? "اعرض أقل" : "كل المهن"}</strong>
+                    </button>
+                  </li>
+                )}
+              </ul>
+              <Link className="door" href="/questions"><Icon name="ask" size={24} />مش لاقي حد؟ اسأل الجيران</Link>
+            </div>
+          </div>
           <section className="stack tight">
             <h2 className="section">اترشّح قريب</h2>
             {people.length > 0 ? (

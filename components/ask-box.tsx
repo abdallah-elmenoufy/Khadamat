@@ -12,12 +12,12 @@ export function AskBox({ action, people, jobs, initial }: { action: FormAction; 
   const found = body.trim().length > 2 ? suggestFor(people, jobs, body).slice(0, 3) : [];
   return (
     <>
-      <div className="sign ask">
-        <h1>مين يعرف حد؟</h1>
+      <div className="ask">
+        <h1 className="title big">مين يعرف حد؟</h1>
         <ActionForm action={action} className="stack" submit={<Submit>اسأل الجيران</Submit>}>
-          <label>
+          <label className="field">
             <span className="visually-hidden">سؤالك</span>
-            <input name="body" value={body} onChange={(e) => setBody(e.target.value)} required minLength={4} maxLength={200} placeholder="بيصلّح تكييف في الحي التامن؟" autoComplete="off" style={{ width: "100%" }} />
+            <input name="body" value={body} onChange={(e) => setBody(e.target.value)} required minLength={4} maxLength={200} placeholder="بيصلّح تكييف في الحي التامن؟" autoComplete="off" />
           </label>
         </ActionForm>
       </div>

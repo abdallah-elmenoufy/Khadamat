@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Glasses } from "@/components/glasses";
-import { Glass, Icon } from "@/components/icons";
+import { Icon, Pane } from "@/components/icons";
 import { jobNames } from "@/components/person-row";
 import { ActionForm, Submit, TapButton } from "@/components/ui";
 import { answerQuestion, settleQuestion } from "@/lib/actions";
@@ -49,13 +48,15 @@ export default async function Question({ params }: { params: Promise<{ id: strin
 
       {answers.map((p) => (
         <Link key={p.id} href={`/p/${p.id}`} className="question">
-          <h2>{p.name}</h2>
-          <span className="quiet">{[jobNames(p, jobs), p.landmark].filter(Boolean).join("، ")}</span>
-          <Glasses person={p} />
-          <span>{trustLine(p)}</span>
+          <Pane lit={p.neighbours > 0} />
+          <div>
+            <h2>{p.name}</h2>
+            <span className="quiet">{[jobNames(p, jobs), p.landmark].filter(Boolean).join("، ")}</span>
+            <p>{trustLine(p)}</p>
+          </div>
         </Link>
       ))}
-      {answers.length === 0 && <p className="glasses"><Glass full={false} /><span>لسه محدّش رد. الترشيح الجديد بيظهر بعد موافقة الأدمن.</span></p>}
+      {answers.length === 0 && <div className="said"><Pane /><p>لسه محدّش رد. الترشيح الجديد بيظهر بعد موافقة الأدمن.</p></div>}
 
       {!q.closed && (
         <>
@@ -64,7 +65,7 @@ export default async function Question({ params }: { params: Promise<{ id: strin
           {likely.length + rest.length > 0 && (
             <details>
               <summary className="link">هو موجود في الدليل</summary>
-              <ActionForm action={answerQuestion.bind(null, q.id)} submit={<Submit className="button blue wide">رد بيه</Submit>}>
+              <ActionForm action={answerQuestion.bind(null, q.id)} submit={<Submit className="button dark wide">رد بيه</Submit>}>
                 <label className="field">
                   اختاره
                   <select name="person" required defaultValue={likely[0]?.id ?? ""}>
