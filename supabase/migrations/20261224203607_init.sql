@@ -28,10 +28,13 @@ create table public.members (
   building text not null default '' check (char_length(building) <= 40),
   role text not null default 'member' check (role in ('member', 'admin')),
   status text not null default 'pending' check (status in ('pending', 'approved', 'removed')),
+  -- whoever set the group up: other admins cannot demote or remove them
+  is_owner boolean not null default false check (not is_owner or (role = 'admin' and status = 'approved')),
   created_at timestamptz not null default now(),
   unique (group_id, user_id)
 );
 create index members_user_idx on public.members (user_id);
+create unique index members_one_owner on public.members (group_id) where is_owner;
 
 create table public.invites (
   group_id uuid primary key references public.groups on delete cascade,
@@ -356,8 +359,8 @@ begin
   lock table public.groups in exclusive mode;
   if exists (select 1 from public.groups) then raise exception 'already_set_up'; end if;
   insert into public.groups (name) values (trim(p_group_name)) returning id into g;
-  insert into public.members (group_id, user_id, name, building, role, status)
-  values (g, (select auth.uid()), trim(p_name), trim(p_building), 'admin', 'approved');
+  insert into public.members (group_id, user_id, name, building, role, status, is_owner)
+  values (g, (select auth.uid()), trim(p_name), trim(p_building), 'admin', 'approved', true);
   insert into public.invites (group_id, code) values (g, private.new_code());
   return g;
 end $$;
@@ -377,21 +380,24 @@ begin
   return current_status;
 end $$;
 
+-- Any admin can add admins. Only the owner can take the role away from someone else,
+-- and the owner keeps it until they hand the group over, so a group always has an admin.
 create function public.set_member(p_member uuid, p_action text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare t public.members; me public.members;
 begin
   select * into t from public.members where id = p_member;
   if t.id is null then raise exception 'not_admin'; end if;
-  me := private.require_admin(t.group_id);
-  -- serialise role changes so two admins cannot step down at the same moment
+  perform private.require_admin(t.group_id);
+  -- serialise role changes, then read both rows again
   perform 1 from public.groups where id = t.group_id for update;
+  me := private.require_admin(t.group_id);
   select * into t from public.members where id = p_member;
 
-  if p_action in ('remove', 'demote') and t.role = 'admin' and t.status = 'approved' and not exists (
-    select 1 from public.members
-    where group_id = t.group_id and role = 'admin' and status = 'approved' and id <> t.id
-  ) then raise exception 'last_admin'; end if;
+  if p_action in ('remove', 'demote') then
+    if t.is_owner then raise exception 'owner_stays'; end if;
+    if t.role = 'admin' and t.id <> me.id and not me.is_owner then raise exception 'owner_only'; end if;
+  end if;
 
   if p_action = 'approve' then
     update public.members set status = 'approved' where id = t.id and status <> 'approved';
@@ -402,6 +408,11 @@ begin
     update public.members set role = 'admin' where id = t.id;
   elsif p_action = 'demote' then
     update public.members set role = 'member' where id = t.id;
+  elsif p_action = 'hand_over' then
+    if not me.is_owner then raise exception 'owner_only'; end if;
+    if t.role <> 'admin' or t.status <> 'approved' then raise exception 'not_member'; end if;
+    update public.members set is_owner = false where id = me.id;
+    update public.members set is_owner = true where id = t.id;
   else raise exception 'bad_action';
   end if;
   perform private.log(me, 'member_' || p_action, t.id);

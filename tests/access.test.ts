@@ -194,9 +194,25 @@ describe("reports and leaving", () => {
     const fresh = (await c.admin.from("invites").select("code").single()).data!.code;
     expect(await call(c.karim, "join_group", { p_code: fresh, p_name: "karim", p_building: "" })).toBe("removed");
   });
-  it("the last admin cannot leave", async () => {
-    await call(c.admin, "set_member", { p_member: id.admin2, p_action: "demote" });
-    await expect(call(c.admin, "set_member", { p_member: id.Admin, p_action: "remove" })).rejects.toThrow("last_admin");
-    await expect(call(c.admin, "set_member", { p_member: id.Admin, p_action: "demote" })).rejects.toThrow("last_admin");
+  it("any admin can add an admin, but only the owner can take it away", async () => {
+    await call(c.admin2, "set_member", { p_member: id.mona, p_action: "promote" });
+    await expect(call(c.admin2, "set_member", { p_member: id.mona, p_action: "demote" })).rejects.toThrow("owner_only");
+    await expect(call(c.admin2, "set_member", { p_member: id.mona, p_action: "remove" })).rejects.toThrow("owner_only");
+    await call(c.admin, "set_member", { p_member: id.mona, p_action: "demote" });
+    await expect(call(c.mona, "new_invite", { p_group: group })).rejects.toThrow("not_admin");
+  });
+  it("nobody can demote or remove the owner", async () => {
+    for (const who of [c.admin, c.admin2]) {
+      for (const p_action of ["demote", "remove"]) {
+        await expect(call(who, "set_member", { p_member: id.Admin, p_action })).rejects.toThrow("owner_stays");
+      }
+    }
+    await expect(call(c.admin2, "set_member", { p_member: id.admin2, p_action: "hand_over" })).rejects.toThrow("owner_only");
+  });
+  it("the owner can hand the group to another admin, then step down", async () => {
+    await expect(call(c.admin, "set_member", { p_member: id.mona, p_action: "hand_over" })).rejects.toThrow("not_member");
+    await call(c.admin, "set_member", { p_member: id.admin2, p_action: "hand_over" });
+    await call(c.admin, "set_member", { p_member: id.Admin, p_action: "demote" });
+    await expect(call(c.admin2, "set_member", { p_member: id.admin2, p_action: "demote" })).rejects.toThrow("owner_stays");
   });
 });

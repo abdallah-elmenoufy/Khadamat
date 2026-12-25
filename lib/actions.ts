@@ -101,7 +101,7 @@ export async function settlePerson(person: string, action: "keep" | "remove" | "
 export async function reviewExperience(id: string, approve: boolean) {
   return change("review_experience", { p_experience: id, p_approve: approve });
 }
-export async function setMember(id: string, action: "approve" | "remove" | "promote" | "demote") {
+export async function setMember(id: string, action: "approve" | "remove" | "promote" | "demote" | "hand_over") {
   return change("set_member", { p_member: id, p_action: action });
 }
 export async function newInvite(): Promise<FormState> {

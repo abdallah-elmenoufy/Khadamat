@@ -25,5 +25,6 @@ export type Member = {
   building: string;
   role: "member" | "admin";
   status: "pending" | "approved" | "removed";
+  is_owner: boolean;
   created_at: string;
 };

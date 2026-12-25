@@ -44,7 +44,9 @@ export default async function Admin() {
   const joining = everyone.filter((m) => m.status === "pending");
   const approved = everyone.filter((m) => m.status === "approved");
   const removed = everyone.filter((m) => m.status === "removed");
-  const admins = approved.filter((m) => m.role === "admin").length;
+  const team = approved.filter((m) => m.role === "admin");
+  const neighbours = approved.filter((m) => m.role !== "admin");
+  const admins = team.length;
   const waiting = reviews.data as unknown as Review[];
   const byPerson = Map.groupBy(reports.data as unknown as Report[], (r) => r.person_id);
   const link = `${head.get("x-forwarded-proto") ?? "http"}://${head.get("x-forwarded-host") ?? head.get("host")}/join/${invite.data?.code}`;
@@ -54,7 +56,6 @@ export default async function Admin() {
     <main className="page with-tabs">
       <Link className="back" href="/me"><Icon name="back" />أنا</Link>
       <h1 className="title">شغل الأدمن</h1>
-      {admins < 2 && approved.length > 1 && <p className="notice">إنت الأدمن الوحيد. اختار أدمن تاني علشان الشغل مايقفش لو مش موجود.</p>}
       {nothing && <p>مفيش حاجة مستنياك.</p>}
 
       {joining.length > 0 && (
@@ -132,17 +133,51 @@ export default async function Admin() {
         <TapButton action={newInvite} className="link plain" confirm="اللينك الحالي هيقف، ولازم تبعت الجديد.">غيّر اللينك</TapButton>
       </section>
 
+      <section className="stack">
+        <h2 className="section">الأدمنز</h2>
+        <ul className="list">
+          {team.map((m) => {
+            const mine = m.id === me.id;
+            const canChange = !m.is_owner && (me.is_owner || mine);
+            const label = [m.is_owner ? "صاحب المجموعة" : "أدمن", mine && "إنت"].filter(Boolean).join("، ");
+            const line = <><span><strong>{m.name}</strong><span className="quiet">{m.building}</span></span><span className="quiet">{label}</span></>;
+            return (
+              <li key={m.id}>
+                {canChange ? (
+                  <details>
+                    <summary className="person-row">{line}</summary>
+                    <div className="stack tight">
+                      <TapButton action={setMember.bind(null, m.id, "demote")} className="link" confirm={mine ? "هتبقى جار عادي، ومش هتشوف شغل الأدمن." : "هيفضل في المجموعة، بس مش هيوافق على حاجة."}>{mine ? "سيب الأدمن" : "شيله من الأدمن"}</TapButton>
+                      {me.is_owner && <TapButton action={setMember.bind(null, m.id, "hand_over")} className="link danger" confirm={`${m.name} هيبقى صاحب المجموعة، وهيقدر يشيلك من الأدمن. إنت هتفضل أدمن.`}>سلّمه المجموعة</TapButton>}
+                    </div>
+                  </details>
+                ) : <div className="person-row">{line}</div>}
+              </li>
+            );
+          })}
+        </ul>
+        {neighbours.length > 0 ? (
+          <details className="panel">
+            <summary className="link"><Icon name="plus" />ضيف أدمن</summary>
+            <p className="quiet">الأدمن بيدخّل الجيران ويوافق على الترشيحات ويضيف أدمنز زيه.</p>
+            <ul className="list">
+              {neighbours.map((m) => (
+                <li key={m.id} className="person-row"><span><strong>{m.name}</strong><span className="quiet">{m.building}</span></span><TapButton action={setMember.bind(null, m.id, "promote")} className="button small">خلّيه أدمن</TapButton></li>
+              ))}
+            </ul>
+          </details>
+        ) : admins < 2 && <p className="quiet">علشان تضيف أدمن، ابعتله لينك الدعوة ودخّله الأول.</p>}
+      </section>
+
       <section className="stack tight">
         <h2 className="section">الجيران</h2>
+        {neighbours.length === 0 && <p className="quiet">لسه محدّش دخل غير الأدمنز.</p>}
         <ul className="list">
-          {approved.map((m) => (
+          {neighbours.map((m) => (
             <li key={m.id}>
               <details>
-                <summary className="person-row"><span><strong>{m.name}</strong><span className="quiet">{m.building}</span></span><span className="quiet">{m.role === "admin" ? "أدمن" : ""}</span></summary>
-                <div className="row">
-                  <TapButton action={setMember.bind(null, m.id, m.role === "admin" ? "demote" : "promote")} className="link">{m.role === "admin" ? "شيله من الأدمن" : "خلّيه أدمن"}</TapButton>
-                  <TapButton action={setMember.bind(null, m.id, "remove")} className="link danger" confirm="مش هيقدر يشوف الدليل تاني. كلامه هيفضل باسم «جار سابق».">شيله من المجموعة</TapButton>
-                </div>
+                <summary className="person-row"><span><strong>{m.name}</strong><span className="quiet">{m.building}</span></span></summary>
+                <TapButton action={setMember.bind(null, m.id, "remove")} className="link danger" confirm="مش هيقدر يشوف الدليل تاني. كلامه هيفضل باسم «جار سابق».">شيله من المجموعة</TapButton>
               </details>
             </li>
           ))}
