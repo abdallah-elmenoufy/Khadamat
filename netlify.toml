@@ -5,3 +5,7 @@
 [build.environment]
   NODE_VERSION = "24"
   NEXT_TELEMETRY_DISABLED = "1"
+
+# Uploads through the Netlify connector don't detect Next.js, so name the adapter.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
